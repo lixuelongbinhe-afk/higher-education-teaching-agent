@@ -1,67 +1,59 @@
-"""AI 和模型配置相关模型"""
+"""AI 配置、状态和请求模型（契约第 9 节）。"""
 
-from typing import Any
-from uuid import UUID
+from __future__ import annotations
 
-from pydantic import Field, HttpUrl
+from pydantic import Field
 
-from shared.enums import AiStyle, AiProvider, ApiAvailability
-from shared.models.base import BaseDTO, ContextSnapshot
-
-
-class ModelConfig(BaseDTO):
-    """模型配置"""
-
-    provider: AiProvider = Field(description="提供商")
-    base_url: str = Field(description="API Base URL")
-    model: str = Field(description="模型名称")
-    api_key: str = Field(description="API Key（应被遮挡）")
-    style: AiStyle = Field(default=AiStyle.BALANCED, description="AI 风格")
-    proxy: str | None = Field(default=None, description="代理地址")
-    timeout: int = Field(default=60, ge=1, le=300, description="超时秒数")
-    max_retries: int = Field(default=2, ge=0, le=5, description="最大重试次数")
+from shared.enums import AiProvider, AiStyle, ApiAvailability
+from shared.models.common import ContextSnapshot, SharedModel
 
 
-class ApiStatus(BaseDTO):
-    """API 状态"""
+class ApiStatus(SharedModel):
+    status: ApiAvailability = ApiAvailability.UNKNOWN
+    reason_code: str | None = None
+    message: str = ""
 
-    availability: ApiAvailability = Field(description="可用性")
-    message: str | None = Field(default=None, description="状态消息")
-    last_test_at: str | None = Field(default=None, description="上次测试时间")
-
-
-class TestConnectionRequest(BaseDTO):
-    """测试连接请求"""
-
-    provider: AiProvider = Field(description="提供商")
-    base_url: str = Field(description="API Base URL")
-    model: str = Field(description="模型名称")
-    api_key: str = Field(description="API Key")
-    proxy: str | None = Field(default=None, description="代理地址")
+    @property
+    def ai_enabled(self) -> bool:
+        return self.status is ApiAvailability.AVAILABLE
 
 
-class LlmMessage(BaseDTO):
-    """LLM 消息"""
+class ModelConfig(SharedModel):
+    """当前唯一模型配置；API Key 只在本地保存，永不发送日志。"""
 
-    role: str = Field(description="角色：system/user/assistant")
-    content: str = Field(description="内容（已脱敏）")
+    provider: AiProvider = AiProvider.DEEPSEEK
+    base_url: str = "https://api.deepseek.com"
+    model: str = "deepseek-chat"
+    api_key: str | None = None
+    proxy: str | None = None
+    allow_local_http: bool = False
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.api_key)
+
+    def masked_key(self) -> str | None:
+        if not self.api_key:
+            return None
+        tail = self.api_key[-4:] if len(self.api_key) >= 4 else self.api_key
+        return f"****{tail}"
 
 
-class LlmTaskRequest(BaseDTO):
-    """LLM 任务请求"""
-
-    task_type: str = Field(description="任务类型")
-    messages: list[LlmMessage] = Field(description="消息列表")
-    response_format: str | None = Field(default=None, description="响应格式：json/text")
-    schema_name: str | None = Field(default=None, description="Schema 名称")
-    context: ContextSnapshot = Field(description="上下文")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="元数据")
+class ChatMessage(SharedModel):
+    role: str
+    content: str
 
 
-__all__ = [
-    "ModelConfig",
-    "ApiStatus",
-    "TestConnectionRequest",
-    "LlmMessage",
-    "LlmTaskRequest",
-]
+class LlmTaskRequest(SharedModel):
+    task_type: str
+    provider: AiProvider = AiProvider.DEEPSEEK
+    model: str = "deepseek-chat"
+    style: AiStyle = AiStyle.BALANCED
+    messages: list[ChatMessage] = Field(default_factory=list)
+    response_format: str | None = "json"
+    schema_name: str | None = None
+    context: ContextSnapshot | None = None
+
+
+class TestConnectionRequest(SharedModel):
+    config: ModelConfig = Field(default_factory=ModelConfig)

@@ -1,55 +1,62 @@
-"""插件相关模型"""
+"""插件清单和宿主插件记录（契约第 8 节、plugin-api.md 第 3 节）。"""
 
-from typing import Any
-from uuid import UUID
+from __future__ import annotations
 
 from pydantic import Field
 
-from shared.enums import PluginState, ExtensionPoint
-from shared.models.base import BaseDTO, TimestampMixin
+from shared.enums import ExtensionPoint, PluginState
+from shared.models.common import SharedModel
+
+#: 首版允许的权限名称；未知权限必须拒绝。
+ALLOWED_PERMISSIONS: frozenset[str] = frozenset(
+    {
+        "course.read",
+        "project.read",
+        "content.read",
+        "content.write",
+        "llm.generate",
+        "grading.read",
+        "grading.write",
+        "analytics.read",
+        "storage.private",
+        "file.read.selected",
+        "export.write",
+        "task.create",
+    }
+)
 
 
-class PluginManifest(BaseDTO):
-    """插件清单"""
+class PluginManifest(SharedModel):
+    """plugin.json 的最小规范格式。宿主内部将 id 映射为 plugin_id。"""
 
-    schema_version: str = Field(description="清单 Schema 版本")
-    id: str = Field(description="插件 ID")
-    name: str = Field(description="插件名称")
-    version: str = Field(description="插件版本")
-    entrypoint: str = Field(description="入口模块:函数")
-    api_version: str = Field(description="API 版本")
-    builtin: bool = Field(default=False, description="是否内置")
-    supported_courses: list[str] = Field(default_factory=list, description="支持的课程 ID")
-    extension_points: list[ExtensionPoint] = Field(description="扩展点")
-    permissions: list[str] = Field(default_factory=list, description="权限")
-    dependencies: list[str] = Field(default_factory=list, description="依赖")
-    description: str = Field(description="描述")
+    schema_version: str = "1.0"
+    id: str
+    name: str
+    version: str
+    entrypoint: str = "plugin:register"
+    api_version: str = "1.0"
+    builtin: bool = False
+    supported_courses: list[str] = Field(default_factory=list)
+    extension_points: list[ExtensionPoint] = Field(default_factory=list)
+    permissions: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
+    description: str = ""
 
+    def supports_course(self, course_id: str | None) -> bool:
+        """空 supported_courses 表示通用插件。"""
+        if not self.supported_courses:
+            return True
+        return course_id is not None and course_id in self.supported_courses
 
-class PluginRecord(BaseDTO, TimestampMixin):
-    """插件记录"""
-
-    id: UUID = Field(description="记录 ID")
-    plugin_id: str = Field(description="插件 ID（来自清单）")
-    manifest: PluginManifest = Field(description="清单")
-    state: PluginState = Field(description="插件状态")
-    install_path: str = Field(description="安装路径")
-    error_message: str | None = Field(default=None, description="错误消息")
+    def unknown_permissions(self) -> list[str]:
+        return [p for p in self.permissions if p not in ALLOWED_PERMISSIONS]
 
 
-class PluginSummary(BaseDTO):
-    """插件摘要"""
+class PluginRecord(SharedModel):
+    """宿主管理的插件安装/运行记录。"""
 
-    plugin_id: str = Field(description="插件 ID")
-    name: str = Field(description="插件名称")
-    version: str = Field(description="版本")
-    state: PluginState = Field(description="状态")
-    builtin: bool = Field(description="是否内置")
-    supported_courses: list[str] = Field(description="支持的课程")
-
-
-__all__ = [
-    "PluginManifest",
-    "PluginRecord",
-    "PluginSummary",
-]
+    plugin_id: str
+    manifest: PluginManifest
+    state: PluginState = PluginState.INSTALLED
+    error_message: str | None = None
+    author: str | None = None

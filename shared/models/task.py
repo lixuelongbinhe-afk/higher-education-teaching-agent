@@ -1,62 +1,39 @@
-"""任务和进度模型"""
+"""任务契约（契约第 6 节）。"""
 
-from datetime import datetime
-from typing import Any
+from __future__ import annotations
+
 from uuid import UUID
 
 from pydantic import Field
 
-from shared.enums import TaskState, TaskKind, TaskPriority
-from shared.models.base import BaseDTO, TimestampMixin, ContextSnapshot
+from shared.enums import TaskKind, TaskPriority, TaskState
+from shared.models.common import ContextSnapshot, ServiceError, SharedModel
 
 
-class TaskProgress(BaseDTO):
-    """任务进度"""
-
-    completed: int = Field(default=0, ge=0, description="已完成数")
-    total: int = Field(default=0, ge=0, description="总数")
-    unit: str = Field(default="items", description="单位")
+class TaskProgress(SharedModel):
+    completed: int = 0
+    total: int = 0
+    unit: str = "items"
 
 
-class TaskSummary(BaseDTO):
-    """任务摘要"""
-
-    task_id: UUID = Field(description="任务 ID")
-    kind: TaskKind = Field(description="任务类型")
-    title: str = Field(description="任务标题")
-    state: TaskState = Field(description="任务状态")
-    progress: TaskProgress = Field(description="进度")
-    created_at: datetime = Field(description="创建时间")
-
-
-class TaskRecord(BaseDTO, TimestampMixin):
-    """任务记录"""
-
-    task_id: UUID = Field(description="任务 ID")
-    kind: TaskKind = Field(description="任务类型")
-    title: str = Field(description="任务标题")
-    plugin_id: str | None = Field(default=None, description="插件 ID")
-    context: ContextSnapshot = Field(description="启动上下文快照")
-    state: TaskState = Field(description="任务状态")
-    priority: TaskPriority = Field(default=TaskPriority.NORMAL, description="优先级")
-    progress: TaskProgress = Field(description="进度")
-    request_count: int = Field(default=0, ge=0, description="请求次数")
-    retry_count: int = Field(default=0, ge=0, description="重试次数")
-    error: str | None = Field(default=None, description="错误摘要")
-    result_ref: str | None = Field(default=None, description="结果引用")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="元数据")
+class TaskSummary(SharedModel):
+    task_id: UUID
+    kind: TaskKind
+    title: str
+    plugin_id: str | None = None
+    context: ContextSnapshot | None = None
+    state: TaskState = TaskState.QUEUED
+    progress: TaskProgress = Field(default_factory=TaskProgress)
+    request_count: int = 0
+    retry_count: int = 0
+    priority: TaskPriority = TaskPriority.NORMAL
+    error: ServiceError | None = None
+    result_ref: str | None = None
 
 
-class TaskHandle(BaseDTO):
-    """任务句柄"""
+class TaskHandle(SharedModel):
+    """耗时操作的句柄；状态通过 TaskService 查询或 task.updated 事件获得。"""
 
-    task_id: UUID = Field(description="任务 ID")
-    state: TaskState = Field(description="任务状态")
-
-
-__all__ = [
-    "TaskProgress",
-    "TaskSummary",
-    "TaskRecord",
-    "TaskHandle",
-]
+    task_id: UUID
+    kind: TaskKind
+    state: TaskState = TaskState.QUEUED

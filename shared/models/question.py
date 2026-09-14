@@ -1,141 +1,123 @@
-"""题目和作业模型"""
+"""题目、作业、快照、提交和评分模型（契约 4.3、4.4）。"""
 
-from datetime import datetime
-from typing import Any
+from __future__ import annotations
+
 from uuid import UUID
 
 from pydantic import Field
 
-from shared.enums import QuestionType, AssignmentStatus, SelectionScoring, SubmissionPolicy
-from shared.models.base import BaseDTO, TimestampMixin, SoftDeleteMixin
+from shared.enums import (
+    AssignmentStatus,
+    QuestionType,
+    ReviewStatus,
+    ScoreSource,
+    SubmissionPolicy,
+)
+from shared.models.common import ContextSnapshot, SharedModel
 
 
-class QuestionOption(BaseDTO):
-    """题目选项"""
-
-    key: str = Field(description="选项键，如 A/B/C/D")
-    text: str = Field(description="选项文本")
+class QuestionOption(SharedModel):
+    key: str
+    text: str
 
 
-class QuestionAnswer(BaseDTO):
-    """题目答案"""
-
-    keys: list[str] | None = Field(default=None, description="选择题答案键列表")
-    text: str | None = Field(default=None, description="填空/简答/编程答案")
-    acceptable_texts: list[str] | None = Field(default=None, description="填空题可接受答案列表")
-
-
-class RubricPoint(BaseDTO):
-    """评分点"""
-
-    description: str = Field(description="评分点描述")
-    score: float = Field(ge=0, description="分值")
-
-
-class Rubric(BaseDTO):
-    """评分量规"""
-
-    max_score: float = Field(gt=0, description="满分")
-    points: list[RubricPoint] = Field(default_factory=list, description="评分点列表")
-    selection_scoring: SelectionScoring | None = Field(
-        default=None, description="选择题评分模式"
-    )
+class Question(SharedModel):
+    question_id: UUID
+    project_id: UUID
+    course_id: str
+    type: QuestionType
+    display_no: str = ""
+    stem: str = ""
+    options: list[QuestionOption] = Field(default_factory=list)
+    answer: dict = Field(default_factory=dict)
+    rubric: dict = Field(default_factory=dict)
+    metadata: dict = Field(default_factory=dict)
+    version: int = 1
 
 
-class Question(BaseDTO, TimestampMixin, SoftDeleteMixin):
-    """题目"""
+class QuestionSnapshot(SharedModel):
+    """作业确认时生成的不可变快照：修改题库不影响已确认作业。"""
 
-    id: UUID = Field(description="题目 ID")
-    project_id: UUID = Field(description="项目 ID")
-    course_id: str = Field(description="课程 ID")
-    type: QuestionType = Field(description="题型")
-    display_no: str = Field(description="显示编号")
-    stem: str = Field(description="题干")
-    options: list[QuestionOption] = Field(default_factory=list, description="选项")
-    answer: QuestionAnswer = Field(description="答案")
-    rubric: Rubric = Field(description="评分量规")
-    explanation: str | None = Field(default=None, description="解析")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="元数据（知识点等）")
-    version: int = Field(default=1, ge=1, description="版本号")
+    question_id: UUID
+    course_version: str
+    type: QuestionType
+    display_no: str = ""
+    stem: str = ""
+    options: list[QuestionOption] = Field(default_factory=list)
+    answer: dict = Field(default_factory=dict)
+    rubric: dict = Field(default_factory=dict)
 
 
-class QuestionSnapshot(BaseDTO):
-    """题目快照（作业确认时冻结）"""
-
-    snapshot_id: UUID = Field(description="快照 ID")
-    assignment_id: UUID = Field(description="作业 ID")
-    original_question_id: UUID = Field(description="原始题目 ID")
-    type: QuestionType = Field(description="题型")
-    display_no: str = Field(description="显示编号")
-    stem: str = Field(description="题干")
-    options: list[QuestionOption] = Field(default_factory=list, description="选项")
-    answer: QuestionAnswer = Field(description="答案")
-    rubric: Rubric = Field(description="评分量规")
-    course_version: str = Field(description="课程版本")
-    frozen_at: datetime = Field(description="冻结时间")
+class Assignment(SharedModel):
+    assignment_id: UUID
+    project_id: UUID
+    title: str
+    status: AssignmentStatus = AssignmentStatus.DRAFT
+    submission_policy: SubmissionPolicy = SubmissionPolicy.HIGHEST
+    question_snapshots: list[QuestionSnapshot] = Field(default_factory=list)
+    context: ContextSnapshot | None = None
 
 
-class Assignment(BaseDTO, TimestampMixin, SoftDeleteMixin):
-    """作业"""
-
-    id: UUID = Field(description="作业 ID")
-    project_id: UUID = Field(description="项目 ID")
-    course_id: str = Field(description="课程 ID")
-    class_id: UUID = Field(description="班级 ID")
-    title: str = Field(description="作业标题")
-    description: str | None = Field(default=None, description="作业描述")
-    status: AssignmentStatus = Field(description="作业状态")
-    submission_policy: SubmissionPolicy = Field(description="提交策略")
-    confirmed_at: datetime | None = Field(default=None, description="确认时间")
+class Submission(SharedModel):
+    submission_id: UUID
+    assignment_id: UUID
+    student_id: str
+    question_id: UUID
+    answer: str = ""
+    submitted_at: str | None = None
+    source_file: str | None = None
 
 
-class AssignmentSummary(BaseDTO):
-    """作业摘要"""
-
-    id: UUID = Field(description="作业 ID")
-    title: str = Field(description="作业标题")
-    status: AssignmentStatus = Field(description="作业状态")
-    question_count: int = Field(default=0, ge=0, description="题目数")
-    total_score: float = Field(default=0, ge=0, description="总分")
+class ScoreEvidence(SharedModel):
+    kind: str
+    label: str
+    value: str
 
 
-class SaveQuestionRequest(BaseDTO):
-    """保存题目请求"""
+class Score(SharedModel):
+    """teacher_final 是唯一计入正式成绩走势的来源。"""
 
-    project_id: UUID = Field(description="项目 ID")
-    course_id: str = Field(description="课程 ID")
-    type: QuestionType = Field(description="题型")
-    stem: str = Field(min_length=1, description="题干")
-    options: list[QuestionOption] = Field(default_factory=list, description="选项")
-    answer: QuestionAnswer = Field(description="答案")
-    rubric: Rubric = Field(description="评分量规")
-    explanation: str | None = Field(default=None, description="解析")
-    metadata: dict[str, Any] = Field(default_factory=dict, description="元数据")
-
-
-class CreateAssignmentRequest(BaseDTO):
-    """创建作业请求"""
-
-    project_id: UUID = Field(description="项目 ID")
-    course_id: str = Field(description="课程 ID")
-    class_id: UUID = Field(description="班级 ID")
-    title: str = Field(min_length=1, max_length=200, description="作业标题")
-    description: str | None = Field(default=None, max_length=2000, description="作业描述")
-    question_ids: list[UUID] = Field(description="题目 ID 列表")
-    submission_policy: SubmissionPolicy = Field(
-        default=SubmissionPolicy.HIGHEST, description="提交策略"
-    )
+    score_id: UUID
+    submission_id: UUID
+    score: float
+    max_score: float
+    source: ScoreSource
+    review_status: ReviewStatus = ReviewStatus.PENDING
+    feedback: str = ""
+    evidence: list[ScoreEvidence] = Field(default_factory=list)
 
 
-__all__ = [
-    "QuestionOption",
-    "QuestionAnswer",
-    "RubricPoint",
-    "Rubric",
-    "Question",
-    "QuestionSnapshot",
-    "Assignment",
-    "AssignmentSummary",
-    "SaveQuestionRequest",
-    "CreateAssignmentRequest",
-]
+class ScoreQuery(SharedModel):
+    assignment_id: UUID
+    review_status: ReviewStatus | None = None
+
+
+class TeacherScoreInput(SharedModel):
+    score_id: UUID
+    score: float
+    feedback: str = ""
+
+
+class ConfirmScoresRequest(SharedModel):
+    assignment_id: UUID
+    scores: list[TeacherScoreInput] = Field(default_factory=list)
+
+
+class QuestionQuery(SharedModel):
+    course_id: str | None = None
+    type: QuestionType | None = None
+    page: int = 1
+    page_size: int = 50
+
+
+class CreateAssignmentRequest(SharedModel):
+    title: str
+    question_ids: list[UUID] = Field(default_factory=list)
+    submission_policy: SubmissionPolicy = SubmissionPolicy.HIGHEST
+
+
+class WordExportRequest(SharedModel):
+    content_id: UUID
+    template_path: str | None = None
+    output_path: str
+    include_privacy_fields: bool = False

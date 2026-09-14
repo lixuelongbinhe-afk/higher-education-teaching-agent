@@ -1,75 +1,62 @@
-"""共享数据模型"""
+from shared.models.ai import (
+    ApiStatus,
+    ChatMessage,
+    LlmTaskRequest,
+    ModelConfig,
+    TestConnectionRequest,
+)
+from shared.models.analytics import (
+    Recommendation,
+    RecommendationEvidence,
+    RecommendationQuery,
+    RecommendationScope,
+    RecommendationStatus,
+    TrendPoint,
+    TrendQuery,
+    TrendResult,
+)
+from shared.models.common import ContextSnapshot, Page, ServiceError, SharedModel
+from shared.models.content import (
+    Content,
+    ContentQuery,
+    ContentStatus,
+    ContentSummary,
+    ContentType,
+    SaveDraftRequest,
+)
+from shared.models.course import (
+    ClassInfo,
+    Course,
+    CourseSummary,
+    Project,
+    ProjectSummary,
+    Student,
+)
+from shared.models.impexp import (
+    ExcelExportRequest,
+    ImportPreview,
+    ImportPreviewRow,
+    ImportResult,
+    ImportRowIssue,
+)
+from shared.models.plugin import ALLOWED_PERMISSIONS, PluginManifest, PluginRecord
+from shared.models.question import (
+    Assignment,
+    ConfirmScoresRequest,
+    CreateAssignmentRequest,
+    Question,
+    QuestionOption,
+    QuestionQuery,
+    QuestionSnapshot,
+    Score,
+    ScoreEvidence,
+    ScoreQuery,
+    Submission,
+    TeacherScoreInput,
+    WordExportRequest,
+)
+from shared.models.requests import CreateProjectRequest, SetContextRequest
+from shared.models.task import TaskHandle, TaskProgress, TaskSummary
+from shared.models.ui import UiPreferences
 
-from shared.models.ai import *
-from shared.models.base import *
-from shared.models.class_student import *
-from shared.models.content import *
-from shared.models.course import *
-from shared.models.grading import *
-from shared.models.plugin import *
-from shared.models.project import *
-from shared.models.question import *
-from shared.models.task import *
-
-__all__ = [
-    # base
-    "BaseDTO",
-    "TimestampMixin",
-    "SoftDeleteMixin",
-    "ContextSnapshot",
-    "Page",
-    "PaginationQuery",
-    # project
-    "Workspace",
-    "Project",
-    "ProjectSummary",
-    "CreateProjectRequest",
-    "SetContextRequest",
-    # course
-    "CourseSummary",
-    "Course",
-    "ImportPreview",
-    # class_student
-    "Student",
-    "Class",
-    "ClassSummary",
-    # question
-    "QuestionOption",
-    "QuestionAnswer",
-    "RubricPoint",
-    "Rubric",
-    "Question",
-    "QuestionSnapshot",
-    "Assignment",
-    "AssignmentSummary",
-    "SaveQuestionRequest",
-    "CreateAssignmentRequest",
-    # grading
-    "Submission",
-    "EvidenceItem",
-    "MachineGrade",
-    "TeacherGrade",
-    "GradeDraft",
-    "ConfirmScoresRequest",
-    # task
-    "TaskProgress",
-    "TaskSummary",
-    "TaskRecord",
-    "TaskHandle",
-    # ai
-    "ModelConfig",
-    "ApiStatus",
-    "TestConnectionRequest",
-    "LlmMessage",
-    "LlmTaskRequest",
-    # content
-    "ContentDocument",
-    "ContentVersion",
-    "ContentSummary",
-    "SaveDraftRequest",
-    "Recommendation",
-    # plugin
-    "PluginManifest",
-    "PluginRecord",
-    "PluginSummary",
-]
+__all__ = [name for name in dir() if not name.startswith("_")]
