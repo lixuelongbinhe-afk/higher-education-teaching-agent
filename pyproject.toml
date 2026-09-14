@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "higher-education-teaching-agent"
+version = "0.1.0"
+description = "高校教学智能体：面向高校教师的可插拔通用教学辅助 Agent（教师端桌面应用）"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.6",
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-qt>=4.4",
+]
+
+[project.scripts]
+teaching-agent = "frontend.app:main"
+
+[tool.setuptools.packages.find]
+include = ["frontend*", "shared*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
+
+[tool.pytest-qt]
+qt_api = "pyside6"
