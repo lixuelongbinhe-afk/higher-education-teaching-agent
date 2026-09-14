@@ -39,9 +39,13 @@ class NavigationPanel(QScrollArea):
         self.setWidget(container)
 
     def set_pages(self, contributions: list[PageContribution]) -> None:
-        # 清除旧按钮（保留 header 和 stretch）
+        # 清除旧按钮（保留 header 和 stretch）。
+        # 立即从布局移除并脱离父对象，避免 offscreen/批量刷新时旧按钮短暂残留。
         for button in self._buttons.values():
             self._button_group.removeButton(button)
+            self._layout.removeWidget(button)
+            button.hide()
+            button.setParent(None)
             button.deleteLater()
         self._buttons.clear()
         for contribution in sorted(contributions, key=lambda c: c.order):

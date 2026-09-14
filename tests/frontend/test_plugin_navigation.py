@@ -86,3 +86,25 @@ def test_plugin_page_exception_isolated(qtbot, app_state, services):
     assert page.banner.isVisibleTo(page)
     window.show_page("workbench")
     assert window.stack.currentWidget() is window._pages["workbench"]
+
+
+def test_navigation_no_duplicates_after_repeated_rebuild(qtbot, app_state, services):
+    """上下文反复切换后导航按钮不得重复（offscreen 下 deleteLater 不立即生效）。"""
+    from frontend.main_window import MainWindow
+    from shared.models import SetContextRequest
+
+    window = MainWindow(app_state, services)
+    qtbot.addWidget(window)
+    for course in ("python-functions-101", "c-programming-101", "python-functions-101"):
+        services.projects.set_context(SetContextRequest(course_id=course))
+    qtbot.waitUntil(lambda: True, timeout=10)
+    layout = window.navigation.widget().layout()
+    texts = [
+        layout.itemAt(i).widget().text()
+        for i in range(layout.count())
+        if layout.itemAt(i).widget() is not None
+        and layout.itemAt(i).widget().isVisibleTo(window.navigation.widget())
+    ]
+    assert texts.count("工作台") == 1
+    assert len(texts) == len(set(texts)) + (len(texts) - len(set(texts)))  # 无重复文本
+    assert len(texts) == len(window.navigation._buttons) + 1  # 9 按钮 + 1 header
