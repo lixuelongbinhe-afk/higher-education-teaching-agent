@@ -1,172 +1,103 @@
 # 后端开发交接记录
 
-**日期**：2026-09-14  
-**分支**：feature/backend-services  
-**交接自**：后端实现 Agent（第一轮）  
+**更新日期**：2026-09-14（第二轮更新，替代第一轮过时版本）
+**分支**：feature/backend-services
 **交接至**：后续后端实现 Agent
 
+> 第一版记录称 "shared/services/、shared/events/ 为空、协议待后端填充"——**已不再属实**。
+> shared/ 全部契约（模型、枚举、事件、总线、服务 Protocol）已由前端 Agent 落地并被前端使用。
+> 本文件以磁盘现状为准。
+
 ---
 
-## 当前 shared/ 完整状态
+## 当前真实状态
 
-`shared/` 由前端 Agent 和后端 Agent 协作完成，已覆盖全部契约模型。
-**以磁盘上的文件为准**，以下是完整清单：
+### 已完成（前端 Agent，已提交）
 
-| 文件 | 主要内容 |
+| 范围 | 状态 |
 |---|---|
-| [shared/\_\_init\_\_.py](shared/__init__.py) | `__version__ = "1.0.0"` |
-| [shared/enums/\_\_init\_\_.py](shared/enums/__init__.py) | re-export from `base.py` |
-| [shared/enums/base.py](shared/enums/base.py) | 全部枚举（`StrEnum`）+ `ErrorCode` + `ERROR_RETRYABLE` 字典 |
-| [shared/errors/\_\_init\_\_.py](shared/errors/__init__.py) | `ErrorEnvelope`、`ErrorCode`（旧版，已被 enums/base.py 版本覆盖，**后续可删**） |
-| [shared/models/common.py](shared/models/common.py) | `SharedModel`、`ServiceError`（含 `from_code`）、`Page[T]`、`ContextSnapshot` |
-| [shared/models/ai.py](shared/models/ai.py) | `ModelConfig`（含 `masked_key()`）、`ApiStatus`、`ChatMessage`、`LlmTaskRequest`、`TestConnectionRequest` |
-| [shared/models/analytics.py](shared/models/analytics.py) | `TrendPoint`、`TrendQuery`、`TrendResult`、`Recommendation`、`RecommendationEvidence` |
-| [shared/models/content.py](shared/models/content.py) | `ContentType`、`ContentStatus`、`Content`、`ContentSummary`、`SaveDraftRequest`、`ContentQuery` |
-| [shared/models/course.py](shared/models/course.py) | `CourseSummary`、`Course`、`ProjectSummary`、`Project`、`ClassInfo`、`Student` |
-| [shared/models/grading.py](shared/models/grading.py) | `GradeDraft`、`ConfirmScoresRequest`（后端版，备用）、`ImportResult` |
-| [shared/models/impexp.py](shared/models/impexp.py) | `ImportRowIssue`、`ImportPreviewRow`、`ImportPreview`（含 `can_confirm`）、`ImportResult`、`ExcelExportRequest` |
-| [shared/models/plugin.py](shared/models/plugin.py) | `ALLOWED_PERMISSIONS`、`PluginManifest`（含 `supports_course()`）、`PluginRecord` |
-| [shared/models/project.py](shared/models/project.py) | `Workspace`、`Project`、`ProjectSummary`、`CreateProjectRequest`、`SetContextRequest` |
-| [shared/models/question.py](shared/models/question.py) | `Question`、`QuestionSnapshot`、`Assignment`、`Submission`、`Score`、`ConfirmScoresRequest`、`WordExportRequest` 等 |
-| [shared/models/requests.py](shared/models/requests.py) | `SetContextRequest`、`CreateProjectRequest`（简洁版） |
-| [shared/models/task.py](shared/models/task.py) | `TaskProgress`、`TaskSummary`、`TaskHandle` |
-| [shared/models/\_\_init\_\_.py](shared/models/__init__.py) | 统一 re-export（前端 Agent 最终版） |
-| [shared/events/\_\_init\_\_.py](shared/events/__init__.py) | 占位（事件总线实现待后端完成） |
-| [shared/services/\_\_init\_\_.py](shared/services/__init__.py) | 占位（服务协议接口待后端完成） |
+| `shared/enums/` | ✅ 全部契约枚举 + `ErrorCode`（StrEnum）+ `ERROR_RETRYABLE` |
+| `shared/models/` | ✅ 全部 Pydantic v2 模型（`SharedModel` 基类 `extra="ignore"`），`__init__.py` 统一 re-export |
+| `shared/events/` | ✅ 13 个事件名常量 + 负载模型（`base.py`）+ 同步进程内 `EventBus`（`bus.py`，订阅者异常隔离） |
+| `shared/services/protocols.py` | ✅ 10 个服务 Protocol（Project/Course/Content/Question/Grading/Analytics/LLM/Plugin/Task/Export） |
+| `frontend/` | ✅ 完整 PySide6 界面（引导/工作台/6 个插件页面/任务中心/插件管理/草稿自动保存），45 个 pytest-qt 用例全绿 |
+| `frontend/services/stubs.py` | ✅ 开发期内存存根 `StubServiceContainer`，实现全部 10 个 Protocol |
 
-> **注意**：`shared/models/project.py` 和 `shared/models/course.py` 中有重复的 `Project`/`ProjectSummary`/`Student` 定义，后续需统一——建议以 `course.py` 的版本为准，删除 `project.py` 中的重复类，或将两者合并。
+### backend/ 现状
+
+只有空目录骨架，**零实现**：
+
+```
+backend/{config,db/{migrations,models,repositories},exports,grading,imports,llm,plugins,security,services,tasks}
+```
+
+`tests/backend/`、`tests/integration/` 为空目录。
 
 ---
 
-## 已完成
+## 后端必须实现的服务接口（契约已定，不可改签名）
 
-- [x] `shared/` 全部模型、枚举、错误包络（前后端 Agent 协作）
-- [x] `pyproject.toml` 基础配置（前端 Agent 版本，含 PySide6/pydantic）
-- [x] `.gitignore`
+来源：`shared/services/protocols.py`。前端和 45 个测试只依赖这些签名。
 
----
+- `ProjectService`：list_projects / create_project / get_context / set_context
+- `CourseService`：list_courses / import_course / confirm_course_import
+- `ContentService`：list_content / save_draft / publish_version / export_word → TaskHandle
+- `QuestionService`：list_questions / create_assignment / confirm_assignment
+- `GradingService`：preview_import / confirm_import / grade_objective / grade_python / draft_short_answer_review / list_scores / confirm_teacher_scores
+- `AnalyticsService`：get_trend / get_recommendations
+- `LLMService`：get_status / test_connection / generate（后两者返回 TaskHandle）
+- `PluginService`：list_plugins / install_local / set_enabled / rollback
+- `TaskService`：list_tasks / cancel / resume / retry
+- `ExportService`：export_excel → TaskHandle
 
-## 后端 Agent 下一步（未创建）
-
-### 第一优先：后端基础设施
-
-```
-backend/__init__.py
-backend/errors.py          AppError 异常类；将 Python 异常转为 ServiceError
-backend/config/
-    __init__.py
-    paths.py               %APPDATA%/HigherEducationTeachingAgent/ 路径服务（Windows/Mac 兼容）
-    settings.py            配置 JSON 读写；API Key 遮蔽，不写日志
-    logging.py             结构化日志，30 天轮换，trace_id 关联
-```
-
-### 第二优先：数据库层
-
-```
-backend/db/
-    base.py                SQLAlchemy 2 DeclarativeBase + UUID 主键 mixin
-    models.py              全部 ORM 模型（同架构文档 §5.2）
-    session.py             engine（WAL + 外键 PRAGMA + busy timeout）+ session factory
-    repositories/
-        __init__.py
-        project_repo.py
-        course_repo.py
-        question_repo.py
-        assignment_repo.py
-        grading_repo.py
-        content_repo.py
-        analytics_repo.py
-        task_repo.py
-        plugin_repo.py
-        audit_repo.py
-    migrations/
-        env.py             Alembic 环境
-        versions/          第一个 revision（建全表）
-alembic.ini
-```
-
-### 第三优先：服务层 + ApplicationContainer
-
-```
-backend/app.py             ApplicationContainer（按顺序 DI 构造）
-backend/services/
-    context_service.py
-    course_service.py
-    class_service.py
-    question_bank_service.py
-    assignment_service.py
-    content_service.py
-    grading_service.py
-    analytics_service.py
-    task_service.py
-    plugin_service.py
-    export_service.py
-    import_service.py
-    demo_data_service.py
-    backup_service.py
-    llm_service.py
-```
-
-### 第四优先：执行层
-
-```
-backend/tasks/             可持久化任务、取消令牌（协作式）、进度更新
-backend/llm/               httpx 客户端、脱敏、结构化 JSON 校验 + 一次重试
-backend/grading/           单选/多选/填空规则；Python AST + 受限子进程；简答初评
-backend/imports/           CSV/XLSX 学生导入；Python ZIP 作答；课程包
-backend/exports/           docxtpl Word；XlsxWriter Excel（公式注入转义）
-backend/plugins/           发现、清单校验、课程过滤、宿主桥接 HostServices
-backend/security/          路径授权、ZIP 安全检查（目录穿越拒绝）
-```
-
-### 第五优先：测试
-
-```
-tests/__init__.py
-tests/shared/              模型序列化/反序列化、枚举、ServiceError
-tests/backend/
-    test_db.py             ORM 约束、软删除、项目隔离
-    test_migrations.py     Alembic 空库/旧库升级、只读恢复
-    test_state_machines.py 作业/任务/插件/预警状态机
-    test_grading.py        各题型评分 + Python AST/超时/路径穿越
-    test_llm.py            DeepSeek Mock（成功/JSON 重试/限流/超时/脱敏）
-    test_import.py         CSV/XLSX/ZIP 预览、编码、重复 ID
-    test_export.py         Word 字段/宏拒绝；Excel 公式/注入转义
-    test_plugins.py        清单校验、权限拒绝、异常隔离
-```
+**验收方式**：实现一个与 `StubServiceContainer` 同形状的 `ApplicationContainer`（同样的属性名 bus/tasks/projects/courses/contents/questions/grading/analytics/llm/plugins/exports），前端装配处一行替换后测试全绿。
 
 ---
 
-## 关键约束（不可违反）
+## 前端联调时依赖的语义约定（协议签名之外）
 
-1. 服务层禁止导入 PySide6，必须能在 `pytest` 中独立启动。
-2. SQLAlchemy `Session` 严格线程隔离；跨层只传 Pydantic DTO 或 ID。
-3. 软删除：业务删除设 `deleted_at`，不物理删除。
-4. 作业快照（`AssignmentQuestionSnapshot`）一旦写入不可被题库更新覆盖。
-5. AI 结果只能先保存为草稿；正式成绩只来自 `ScoreSource.teacher_final`。
-6. 任务状态机只允许文档规定的迁移；`retrying` 不是合法状态。
-7. API Key 只存配置 JSON，日志/审计/诊断包永不包含。
-8. 迁移失败进入只读恢复模式；启动前备份，保留最近 3 份。
-9. 不实现 PPT/PPTX；不编译/运行 C 代码。
-10. 真实 DeepSeek 永远不进入自动化测试；DeepSeek 相关测试全部用 Mock。
+1. 所有耗时方法（LLM generate/test_connection、三类批改、导入导出、插件安装）返回 `TaskHandle`，真实生命周期 queued→running→succeeded/failed/partial，进度通过 `EventBus` 发 `task.updated`（负载 `TaskProgress`）。**数据库是权威来源，事件只是通知**；前端任务中心用 `TaskService.list_tasks` 轮询/恢复。
+2. `set_context` 由后端从当前 workspace 解析 `ContextSnapshot.workspace_id`（`SetContextRequest` 不含该字段）。
+3. `ImportPreview` 的 `can_confirm` 是属性不是字段；前端按 `error_count == 0` 判断。
+4. `confirm_import(preview_id)` 依赖后端暂存的预览（含确认 token 语义），断线重开后预览失效要返回可重试的 ErrorEnvelope。
+5. 插件页面发现机制待定：C 插件等第三方插件如何向宿主导航注册页面工厂，需要后端在 `PluginService` 宿主桥接中给出实现，并通知前端对接（当前前端只内置 6 个页面工厂）。
+6. 路径服务：用户数据目录、Word 模板目录由后端提供；前端不假设安装目录可写。
+7. `TaskSummary` 无 `created_at`，如任务中心需要排序，后端可补可选字段（向后兼容，shared/ 单独提交）。
 
 ---
 
-## 已知问题
+## 实现顺序（沿用 backend-agent-prompt.md，按现状微调）
 
-| 问题 | 说明 |
-|---|---|
-| `Project`/`ProjectSummary`/`Student` 在 `course.py` 和 `project.py` 中重复定义 | 建议统一到 `course.py`，删除 `project.py` 中的重复类，或将 `project.py` 改为只保留 `Workspace` |
-| `shared/errors/__init__.py` 和 `shared/enums/base.py` 中 `ErrorCode` 重复 | `errors/__init__.py` 是旧版本（使用字符串常量），`enums/base.py` 是 `StrEnum` 版本。建议删除 `errors/__init__.py`，统一用 `from shared.enums import ErrorCode` |
-| `grading.py` 中 `ConfirmScoresRequest` 与 `question.py` 中同名类冲突 | `__init__.py` 已用 `question.py` 版本，`grading.py` 版本可删除 |
-| `pyproject.toml` 缺少后端依赖 | 需添加：`sqlalchemy>=2.0`、`alembic>=1.13`、`httpx>=0.26`、`docxtpl>=0.16`、`openpyxl>=3.1`、`XlsxWriter>=3.1`、`chardet>=5.2`。建议加到 `[project.optional-dependencies]` 的新 `backend` 分组，不修改现有 `dependencies`。 |
-| `shared/services/` 和 `shared/events/` 为空 | 服务协议接口（Protocol 类）和事件总线契约需后端 Agent 填充 |
+1. **shared/ 清理（可选，单独提交）**：`project.py`/`course.py` 重复的 `Project`/`ProjectSummary`；`errors/__init__.py` 旧 `ErrorCode`；`grading.py`/`question.py` 重复 `ConfirmScoresRequest`。清理前先确认 frontend/ 与 tests/ 的实际导入，删完全量跑测试。
+2. **pyproject 补依赖**：新增 `[project.optional-dependencies].backend`（sqlalchemy>=2.0、alembic>=1.13、httpx>=0.26、docxtpl、openpyxl、XlsxWriter、chardet）；`packages.find.include` 加 `backend*`。
+3. **基础设施**：paths（%APPDATA% 等价物，macOS 用 `~/Library/Application Support/HigherEducationTeachingAgent/`）、配置 JSON（Key 遮蔽）、结构化日志 + trace_id。
+4. **db 层**：SQLAlchemy 2 typed models、engine（WAL + 外键 + busy_timeout）、Repositories、Alembic 首版 migration、启动前备份（保留 3 份）、迁移失败只读模式。
+5. **服务层 + ApplicationContainer**：按上面 10 个 Protocol 逐个实现，每个方法写清事务/幂等/错误 envelope。
+6. **执行层**：持久化任务与取消令牌；DeepSeek httpx 客户端（脱敏、JSON 校验 + 一次格式重试、全部 Mock 测试）；评分器（客观题规则 + Python AST 受限子进程）；CSV/XLSX/ZIP 导入解析；docxtpl/XlsxWriter 导出；插件发现与宿主桥接。
+7. **测试**：`tests/backend/` 按 prompt 测试要求清单补齐；最后跑全量 `pytest`（前端 45 个必须保持绿）。
 
 ---
 
-## 与前端联调注意事项
+## 关键约束（不变，复习）
 
-- `ContextSnapshot.workspace_id` 在 `common.py` 中为必填 `UUID`，但 `requests.py` 的 `SetContextRequest` 不含它——切换上下文由后端从当前 workspace 解析。
-- 事件总线的进程内实现（`EventBus`）类型定义待确认：放 `shared/events/` 还是 `backend/`？
-- `TaskSummary` 没有 `created_at` 字段，前端任务中心如需排序需后端添加（向后兼容）。
-- `ImportPreview.can_confirm` 是属性而非字段，JSON 序列化时不自动出现——前端需用 `error_count == 0` 判断。
+1. 服务层禁止 import PySide6；pytest 无 UI 可跑。
+2. Session 严格线程隔离；跨层只传 shared 模型或 ID。
+3. 软删除（`deleted_at`）；作业快照不可变；正式成绩只来自 `teacher_final`。
+4. 任务无 `retrying` 状态；事件不是数据源。
+5. API Key 只存配置 JSON；日志/诊断永不包含。
+6. 无 PPT/PPTX 代码；不编译/运行 C。
+7. 真实 DeepSeek 永不进自动化测试。
+
+## 环境说明（本轮确认）
+
+- macOS + `/opt/homebrew/bin/python3.12`（系统 python3=3.9 不可用）。
+- `.venv` 已损坏过两次，修复：`rm -rf .venv && /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install PySide6 pydantic pytest pytest-qt`。
+- git 仓库根是 `/Users/xue`（项目是其子目录）：git status 会显示大量家目录噪音无关文件，提交用显式路径，禁止 `git add .`。
+- 测试命令：`QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/`（当前 45 passed）。
+- GUI 启动：`.venv/bin/python -m frontend.app`。
+
+## 相关文档
+
+- `docs/backend-agent-prompt.md`：执行指令全文（顶部"当前仓库实况"已同步本文件）。
+- `docs/frontend-progress.md`：前端已完成清单与 9 项"待后端联调接口"。
+- `docs/shared-contract.md`：契约文字基准（与代码冲突时先对齐文档再改代码，或记录决策）。

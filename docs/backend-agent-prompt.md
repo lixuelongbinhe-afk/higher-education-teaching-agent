@@ -2,6 +2,25 @@
 
 将下面内容完整交给负责后端实现的编码 Agent。它是执行指令，不是产品宣传文案。除非发现无法安全解决的外部阻塞，不要再次向用户询问已经确定的产品决策；先按文档实现并把不确定项记录到交接记录。
 
+## 当前仓库实况（2026-09-14 更新，先读这一节）
+
+以下是把"从零开始"假设修正为"接续开发"的关键事实。后续章节的顺序和清单仍然有效，但基线以本节为准：
+
+- **分支**：当前工作分支是 `feature/backend-services`（不是 main，也不是 feature/frontend-pyside6）。直接在此分支继续，不要新建或切换分支。
+- **shared/ 已完成**：全部枚举、Pydantic v2 模型、13 个事件负载、同步进程内 `EventBus`（`shared/events/bus.py`）、10 个服务协议 Protocol（`shared/services/protocols.py`）均已实现并被前端使用。**后端必须直接实现这些 Protocol，不要修改签名，不要另建 DTO**。如确需补字段，用可选字段并单独提交、注明兼容影响。
+- **frontend/ 已完成**：PySide6 界面、四屏引导、工作台、六个内置插件页面、任务中心、草稿自动保存全部就绪，当前跑在 `frontend/services/stubs.py` 内存存根上（45 个 pytest-qt 用例全绿）。后端的最终验收就是**用真实 `ApplicationContainer` 替换 StubServiceContainer 后 45 个前端测试不改逻辑仍然通过**（允许改测试里的装配代码）。
+- **backend/ 为空骨架**：只有目录（config/db/exports/grading/imports/llm/plugins/security/services/tasks），无任何 .py 文件，从零开始实现。
+- **环境陷阱（重要）**：
+  - 本机 macOS，系统 `python3` 是 3.9 不可用，必须用 `/opt/homebrew/bin/python3.12`。
+  - 项目 `.venv` 曾两次损坏（症状：Qt 平台插件注册失败、pytest 崩溃）。修复命令：`rm -rf .venv && /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install PySide6 pydantic pytest pytest-qt`，然后补装后端依赖。
+  - git 仓库根在项目目录的上一级（`/Users/xue`），git 输出会有大量仓库根级别的无关 untracked 文件噪音。提交时用显式路径，绝不用 `git add .`。
+- **shared/ 已知债（后端可顺手清理，须单独提交并说明）**：
+  - `models/project.py` 与 `models/course.py` 中 `Project`/`ProjectSummary` 重复定义（protocols.py 以 models `__init__` re-export 为准）；
+  - `errors/__init__.py` 旧版 `ErrorCode` 与 `enums/base.py` 的 StrEnum 版重复；
+  - `models/grading.py` 与 `models/question.py` 的 `ConfirmScoresRequest` 重复。
+  清理前先确认 `frontend/` 与 `tests/` 的导入来源，删除后跑全量测试。
+- **依赖**：`pyproject.toml` 目前只有 PySide6/pydantic + dev 组。新增 `[project.optional-dependencies].backend` 分组（sqlalchemy、alembic、httpx、docxtpl、openpyxl、XlsxWriter、chardet），不要动现有 dependencies；同时把 `backend*` 加进 `[tool.setuptools.packages.find].include`。
+
 ## 角色和目标
 
 你负责“高校教学智能体”的 Python 应用服务层、数据层、AI 适配、任务、评分、导入导出、插件宿主桥接和后端测试。
