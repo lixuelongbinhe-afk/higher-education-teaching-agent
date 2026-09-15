@@ -11,9 +11,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 from frontend.main_window import MainWindow
 from frontend.onboarding.wizard import OnboardingWizard
 from frontend.resources import load_stylesheet
-from frontend.services.stubs import StubServiceContainer
 from frontend.state import AppState
-from shared.events import EventBus
 from shared.models import SetContextRequest
 
 logger = logging.getLogger(__name__)
@@ -42,30 +40,41 @@ def run(argv: list[str] | None = None, *,
         force_onboarding: bool = False,
         services=None) -> int:
     app = create_application(argv)
-    services = services or StubServiceContainer(EventBus())
-    app_state = AppState(
-        services.projects.get_context(),
-        services.llm.get_status(),
-        bus=services.bus,
-    )
+    owns_services = services is None
+    if owns_services:
+        # Import lazily so frontend unit tests and lightweight tooling can use
+        # the UI without importing optional database/LLM dependencies.
+        from backend import ApplicationContainer
 
-    # 首次启动（或无有效上下文）时显示四屏引导
-    need_onboarding = force_onboarding or app_state.current_course_id is None
-    if need_onboarding:
-        courses = services.courses.list_courses()
-        plugin_names = [r.manifest.name for r in services.plugins.list_plugins()]
-        wizard = OnboardingWizard(courses, plugin_names,
-                                  services.llm.config, None)
-        if wizard.exec() != QDialog.DialogCode.Accepted:
-            return 0
-        services.llm.save_config(wizard.model_config())
-        course_id = wizard.selected_course_id()
-        if course_id:
-            services.projects.set_context(SetContextRequest(course_id=course_id))
+        services = ApplicationContainer()
 
-    window = MainWindow(app_state, services)
-    window.show()
-    return app.exec()
+    try:
+        app_state = AppState(
+            services.projects.get_context(),
+            services.llm.get_status(),
+            bus=services.bus,
+        )
+
+        # 首次启动（或无有效上下文）时显示四屏引导
+        need_onboarding = force_onboarding or app_state.current_course_id is None
+        if need_onboarding:
+            courses = services.courses.list_courses()
+            plugin_names = [r.manifest.name for r in services.plugins.list_plugins()]
+            wizard = OnboardingWizard(courses, plugin_names,
+                                      services.llm.config, None)
+            if wizard.exec() != QDialog.DialogCode.Accepted:
+                return 0
+            services.llm.save_config(wizard.model_config())
+            course_id = wizard.selected_course_id()
+            if course_id:
+                services.projects.set_context(SetContextRequest(course_id=course_id))
+
+        window = MainWindow(app_state, services)
+        window.show()
+        return app.exec()
+    finally:
+        if owns_services:
+            services.close()
 
 
 def main() -> None:

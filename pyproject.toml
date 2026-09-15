@@ -17,12 +17,21 @@ dev = [
     "pytest>=8.0",
     "pytest-qt>=4.4",
 ]
+backend = [
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "httpx>=0.26",
+    "docxtpl>=0.16",
+    "openpyxl>=3.1",
+    "XlsxWriter>=3.1",
+    "chardet>=5.2",
+]
 
 [project.scripts]
 teaching-agent = "frontend.app:main"
 
 [tool.setuptools.packages.find]
-include = ["frontend*", "shared*"]
+include = ["backend*", "frontend*", "shared*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -25,13 +25,10 @@
 
 ### backend/ 现状
 
-只有空目录骨架，**零实现**：
-
-```
-backend/{config,db/{migrations,models,repositories},exports,grading,imports,llm,plugins,security,services,tasks}
-```
-
-`tests/backend/`、`tests/integration/` 为空目录。
+后端服务层、SQLite/Alembic 数据层、任务、LLM、评分、导入导出、插件宿主、
+演示数据和 Windows 打包入口已经落地在当前分支；`tests/backend/` 包含对应
+的单元/集成测试。前端启动入口已改为默认装配真实 `ApplicationContainer`，
+仅测试夹具继续使用内存存根以保持 UI 测试快速、确定。
 
 ---
 
@@ -50,7 +47,9 @@ backend/{config,db/{migrations,models,repositories},exports,grading,imports,llm,
 - `TaskService`：list_tasks / cancel / resume / retry
 - `ExportService`：export_excel → TaskHandle
 
-**验收方式**：实现一个与 `StubServiceContainer` 同形状的 `ApplicationContainer`（同样的属性名 bus/tasks/projects/courses/contents/questions/grading/analytics/llm/plugins/exports），前端装配处一行替换后测试全绿。
+**验收方式**：`ApplicationContainer` 与 `StubServiceContainer` 同形状（同样的属性名
+`bus/tasks/projects/courses/contents/questions/grading/analytics/llm/plugins/exports`），
+生产启动默认使用真实容器；前端测试可注入存根。
 
 ---
 
@@ -69,7 +68,7 @@ backend/{config,db/{migrations,models,repositories},exports,grading,imports,llm,
 ## 实现顺序（沿用 backend-agent-prompt.md，按现状微调）
 
 1. **shared/ 清理（可选，单独提交）**：`project.py`/`course.py` 重复的 `Project`/`ProjectSummary`；`errors/__init__.py` 旧 `ErrorCode`；`grading.py`/`question.py` 重复 `ConfirmScoresRequest`。清理前先确认 frontend/ 与 tests/ 的实际导入，删完全量跑测试。
-2. **pyproject 补依赖**：新增 `[project.optional-dependencies].backend`（sqlalchemy>=2.0、alembic>=1.13、httpx>=0.26、docxtpl、openpyxl、XlsxWriter、chardet）；`packages.find.include` 加 `backend*`。
+2. **pyproject 补依赖**：已新增 `[project.optional-dependencies].backend`（sqlalchemy>=2.0、alembic>=1.13、httpx>=0.26、docxtpl、openpyxl、XlsxWriter、chardet）；`packages.find.include` 已加入 `backend*`。
 3. **基础设施**：paths（%APPDATA% 等价物，macOS 用 `~/Library/Application Support/HigherEducationTeachingAgent/`）、配置 JSON（Key 遮蔽）、结构化日志 + trace_id。
 4. **db 层**：SQLAlchemy 2 typed models、engine（WAL + 外键 + busy_timeout）、Repositories、Alembic 首版 migration、启动前备份（保留 3 份）、迁移失败只读模式。
 5. **服务层 + ApplicationContainer**：按上面 10 个 Protocol 逐个实现，每个方法写清事务/幂等/错误 envelope。
@@ -99,5 +98,5 @@ backend/{config,db/{migrations,models,repositories},exports,grading,imports,llm,
 ## 相关文档
 
 - `docs/backend-agent-prompt.md`：执行指令全文（顶部"当前仓库实况"已同步本文件）。
-- `docs/frontend-progress.md`：前端已完成清单与 9 项"待后端联调接口"。
+- `docs/frontend-progress.md`：前端已完成清单与当前仍待补齐的 Windows/DPI 和第三方页面桥接事项。
 - `docs/shared-contract.md`：契约文字基准（与代码冲突时先对齐文档再改代码，或记录决策）。

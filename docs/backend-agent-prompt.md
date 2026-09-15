@@ -6,10 +6,10 @@
 
 以下是把"从零开始"假设修正为"接续开发"的关键事实。后续章节的顺序和清单仍然有效，但基线以本节为准：
 
-- **分支**：当前工作分支是 `feature/backend-services`（不是 main，也不是 feature/frontend-pyside6）。直接在此分支继续，不要新建或切换分支。
+- **分支**：后端实现曾在 `feature/backend-services` 开发；集成后的交付分支为 `main`。以当前工作区和 `main` 上的代码为准，不要把用户目录中的无关文件纳入提交。
 - **shared/ 已完成**：全部枚举、Pydantic v2 模型、13 个事件负载、同步进程内 `EventBus`（`shared/events/bus.py`）、10 个服务协议 Protocol（`shared/services/protocols.py`）均已实现并被前端使用。**后端必须直接实现这些 Protocol，不要修改签名，不要另建 DTO**。如确需补字段，用可选字段并单独提交、注明兼容影响。
 - **frontend/ 已完成**：PySide6 界面、四屏引导、工作台、六个内置插件页面、任务中心、草稿自动保存全部就绪，当前跑在 `frontend/services/stubs.py` 内存存根上（45 个 pytest-qt 用例全绿）。后端的最终验收就是**用真实 `ApplicationContainer` 替换 StubServiceContainer 后 45 个前端测试不改逻辑仍然通过**（允许改测试里的装配代码）。
-- **backend/ 为空骨架**：只有目录（config/db/exports/grading/imports/llm/plugins/security/services/tasks），无任何 .py 文件，从零开始实现。
+- **backend/ 已落地**：应用容器、SQLite/Alembic 数据层、服务、任务、LLM、评分、导入导出、插件宿主和打包入口均已在当前工作区实现；后续工作以代码和 `tests/backend/` 的实际状态为准，修复联调缺陷即可。
 - **环境陷阱（重要）**：
   - 本机 macOS，系统 `python3` 是 3.9 不可用，必须用 `/opt/homebrew/bin/python3.12`。
   - 项目 `.venv` 曾两次损坏（症状：Qt 平台插件注册失败、pytest 崩溃）。修复命令：`rm -rf .venv && /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install PySide6 pydantic pytest pytest-qt`，然后补装后端依赖。

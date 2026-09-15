@@ -1,0 +1,24 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+
+def _load_launcher():
+    path = Path(__file__).parents[2] / "packaging" / "windows" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("teaching_agent_packaging_launcher", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_windows_launcher_finds_source_resources():
+    launcher = _load_launcher()
+    root = launcher.resource_root()
+    assert root == Path(__file__).parents[2].resolve()
+    assert launcher._has_required_resources(root)
+
+
+def test_windows_launcher_runs_empty_database_migration_check():
+    _load_launcher().check_resources()

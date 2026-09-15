@@ -23,7 +23,7 @@
 - `tasks/task_center.py`：任务中心（进度、请求数、重试数、取消/继续/重试、部分完成）。
 - `widgets/`：统一 Banner/空状态、Markdown 编辑预览、1 秒防抖草稿自动保存、导入预览（错误阻止确认、警告展示）、发送模型前数据摘要与脱敏预览对话框。
 - `resources/styles/light.qss`：浅色主题。
-- `services/stubs.py`：开发期内存服务存根（不联网、不访问数据库），返回全部为 shared 模型；后端交付后整体替换。
+- `services/stubs.py`：测试和开发期内存服务存根（不联网、不访问数据库），返回全部为 shared 模型；生产启动入口使用 `backend.ApplicationContainer`。
 
 ### 测试
 
@@ -37,21 +37,14 @@
 3. **上下文切换前的草稿提示**：保存/放弃/取消的拦截对话框未实现（DraftAutoSaver.flush 已支持立即保存）。
 4. **导出配置对话框**：模板字段映射预览、Excel 工作表选择、隐私字段复选框（默认不勾）的 UI 仅有服务请求模型，页面交互待补。
 5. **C 插件真实安装链路**：install_local 仅登记任务；ZIP 校验、权限展示确认、解压由后端实现后联调。
-6. **Word/Excel 真实导出**：当前走任务存根，需后端 ExportService 联调。
+6. **Word/Excel 真实导出**：已由后端 `ContentService`/`ExportService` 接入；仍需在 Windows 目标环境进行发布包冒烟。
 7. **125%/150% DPI 与 Windows 安装包冒烟**：需在 Windows 目标环境执行。
 8. **图表类型**：当前为折线趋势图；班级对比柱状图待数据接口明确后补充。
 
-## 待后端联调接口
+## 已接入后端接口
 
-- LLMService.generate / test_connection 的真实任务生命周期（queued→running→succeeded/failed）与进度事件。
-- GradingService.preview_import 的真实解析（xlsx/csv/zip、GBK 编码、路径穿越拒绝）。
-- GradingService 三个批改任务的结果回写与 list_scores 数据源。
-- QuestionService 题库持久化（当前演示题为内存 fixtures）。
-- ContentService 版本历史列表与恢复（当前仅 publish_version）。
-- AnalyticsService 趋势/建议真实聚合。
-- PluginService.install_local 的 ZIP 校验、权限确认结果、C 插件注册页面贡献的机制（页面工厂如何传给宿主导航）。
-- DemoDataService（当前由 StubProjectService.load_demo_project 暂代）。
-- 路径服务：用户数据目录、模板目录由后端提供（前端不假设安装目录可写）。
+- LLM、批改、导入、题库、内容、学情、插件、演示数据、用户数据目录和 Word/Excel 导出均已接入真实服务。
+- C 插件页面贡献仍需在插件扩展协议稳定后补宿主到导航的动态桥接。
 
 ## 已知环境说明
 
