@@ -29,7 +29,7 @@ def test_assignment_confirmation_uses_selected_immutable_snapshots(services):
     cls = services.projects.list_classes(demo.id)[0]
     services.projects.set_context(SetContextRequest(project_id=demo.id, course_id="python-functions-101", class_id=cls.id))
     questions = services.questions.list_questions(QuestionQuery()).items
-    selected = questions[:2]
+    selected = list(reversed(questions[:2]))
     assignment = services.questions.create_assignment(CreateAssignmentRequest(title="快照测试", question_ids=[item.question_id for item in selected]))
     confirmed = services.questions.confirm_assignment(assignment.assignment_id)
     assert confirmed.status is AssignmentStatus.CONFIRMED

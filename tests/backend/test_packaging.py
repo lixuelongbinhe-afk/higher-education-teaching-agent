@@ -22,3 +22,15 @@ def test_windows_launcher_finds_source_resources():
 
 def test_windows_launcher_runs_empty_database_migration_check():
     _load_launcher().check_resources()
+
+
+def test_windows_build_python_probe_is_safe_for_powershell_5():
+    build_script = (
+        Path(__file__).parents[2] / "packaging" / "windows" / "build.ps1"
+    ).read_text(encoding="utf-8")
+    probe_line = next(
+        line for line in build_script.splitlines() if line.startswith("$PythonProbe = ")
+    )
+
+    assert '"' not in probe_line
+    assert "struct.calcsize(chr(80)) == 8" in probe_line
