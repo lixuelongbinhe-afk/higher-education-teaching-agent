@@ -13,6 +13,7 @@ from backend.db.database import Database
 from backend.exports.word import WordExporter
 from backend.llm.client import OpenAICompatibleClient
 from backend.llm.service import LLMService
+from backend.llm.skills import BuiltinSkillRegistry
 from backend.plugins.host import PluginService
 from backend.services.analytics import AnalyticsService
 from backend.services.backup import BackupService
@@ -59,7 +60,14 @@ class ApplicationContainer:
         self.courses = CourseService(self.database.session_factory, read_only=self.read_only)
         self.questions = QuestionService(self.database.session_factory, self.projects, self.bus, read_only=self.read_only)
         self.contents = ContentService(self.database.session_factory, self.projects, self.bus, self.tasks, read_only=self.read_only)
-        self.llm = LLMService(self.config, self.tasks, self.bus, client=llm_client, read_only=self.read_only)
+        self.llm = LLMService(
+            self.config,
+            self.tasks,
+            self.bus,
+            client=llm_client,
+            skill_registry=BuiltinSkillRegistry(self.paths),
+            read_only=self.read_only,
+        )
         self.llm.set_result_sink(self._save_llm_draft)
         self.grading = GradingService(self.database.session_factory, self.projects, self.tasks, self.bus, read_only=self.read_only, llm_service=self.llm)
         self.analytics = AnalyticsService(self.database.session_factory, self.projects, read_only=self.read_only)

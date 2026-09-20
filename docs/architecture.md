@@ -107,6 +107,7 @@ shared/   │ Pydantic models + JSON Schema + enums
 teaching-agent/
 ├── frontend/                    # PySide6 界面
 ├── backend/                     # 服务层、ORM、LLM、评测器、导出器
+│   └── llm/builtin_skills/      # 随应用打包、不可由应用编辑的内置 Skill
 ├── shared/                      # 唯一共享契约层
 │   ├── models/
 │   ├── schemas/
@@ -182,6 +183,8 @@ teaching-agent/
 - 默认 HTTPS；仅允许教师明确开启 `http://localhost` 例外。
 - 同时只保存一个当前模型配置。
 - UI 不暴露 `temperature`、`top_p`，只显示稳定、平衡、发散三种风格。
+- `AiMode` 与 `AiStyle` 分离；模式通过固定 Registry 映射到只读内置 Skill。
+- 内置 Skill 只从安装资源目录加载并注入首条可信 `system` 消息；前端、插件和模型输出不能指定本地路径。
 - 结构化任务优先要求 JSON，Pydantic 校验，失败自动重试一次。
 - 外部资料、题干、学生答案和代码均是不可信内容，不能覆盖系统提示或触发工具。
 - 首次使用每类 AI 功能时确认数据发送范围；以后每次任务仍显示可见摘要和脱敏预览。

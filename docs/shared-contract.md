@@ -106,10 +106,13 @@ TaskPriority = normal | high
 ### 3.3 AI 类
 
 ```text
+AiMode = general
 AiStyle = stable | balanced | divergent
 AiProvider = deepseek | openai_compatible
 ApiAvailability = unknown | not_configured | available | unavailable | rate_limited
 ```
+
+`AiMode` 决定使用哪个内置工作模式和 Skill；`AiStyle` 只决定输出风格，二者不得复用。
 
 ## 4. 核心数据模型
 
@@ -294,6 +297,7 @@ class AnalyticsService(Protocol):
 
 class LLMService(Protocol):
     def get_status(self) -> ApiStatus: ...
+    def list_modes(self) -> list[AiModeInfo]: ...
     def test_connection(self, request: TestConnectionRequest) -> TaskHandle: ...
     def generate(self, request: LlmTaskRequest) -> TaskHandle: ...
 
@@ -405,6 +409,7 @@ class PluginContext(Protocol):
   "task_type": "lesson_plan",
   "provider": "deepseek",
   "model": "deepseek-chat",
+  "mode": "general",
   "style": "balanced",
   "messages": [{"role": "user", "content": "...脱敏后的内容..."}],
   "response_format": "json",
@@ -412,6 +417,10 @@ class PluginContext(Protocol):
   "context": {"project_id": "uuid", "course_id": "python-functions-101"}
 }
 ```
+
+`mode` 默认是 `general`，旧前端和旧插件省略该字段时保持兼容。请求模型不提供 Skill 路径字段。
+
+宿主根据 `mode` 从代码固定的 `BuiltinSkillRegistry` 读取随应用发布的只读 `SKILL.md`，并把内容作为第一条可信 `system` 消息。外部请求中的 `system` 消息不得覆盖内置 Skill；用户和助手消息保持原有顺序与文本。前端和插件只能调用 `list_modes()` 获取标题和说明，不能读取、编辑、注册或替换内置 Skill。
 
 宿主在请求前移除姓名、学号、教师身份信息和 API Key；只允许非流式 `POST /chat/completions`。模型输出先过 Pydantic/JSON Schema 校验，失败最多重试一次；仍失败则保存原始草稿并返回 `AI_SCHEMA_INVALID`，不能直接写入正式版本。
 

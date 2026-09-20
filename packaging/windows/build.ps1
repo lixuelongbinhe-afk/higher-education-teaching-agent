@@ -67,7 +67,10 @@ if (-not [string]::IsNullOrWhiteSpace($PythonCommand)) {
     throw "Python 3.12 is required. Install the 64-bit Python 3.12 Windows build first."
 }
 
-$PythonProbe = 'import struct,sys; assert sys.version_info[:2] == (3,12), sys.version; assert struct.calcsize("P") == 8, "64-bit Python is required"; print(sys.version)'
+# Windows PowerShell 5.1 can strip embedded double quotes when forwarding a
+# string argument to a native executable. Keep this probe quote-free so the
+# format character reaches Python intact on every supported Windows version.
+$PythonProbe = 'import struct,sys; assert sys.version_info[:2] == (3,12), sys.version; assert struct.calcsize(chr(80)) == 8; print(sys.version)'
 Invoke-Checked $PythonLauncher ($PythonPrefix + @("-c", $PythonProbe))
 
 if (-not (Test-Path $BuildPython)) {

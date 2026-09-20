@@ -127,6 +127,20 @@ def _content(row: ContentDocument) -> Content:
 
 def _assignment(row: AssignmentRow, snapshots: list[AssignmentSnapshot]) -> Assignment:
     context = context_from_json(row.context_json)
+    selected_ids = json_loads(row.selected_question_ids_json, [])
+    if selected_ids:
+        snapshots_by_id = {item.question_id: item for item in snapshots}
+        ordered_ids = list(dict.fromkeys(selected_ids))
+        ordered_snapshots = [
+            snapshots_by_id[question_id]
+            for question_id in ordered_ids
+            if question_id in snapshots_by_id
+        ]
+        selected_id_set = set(ordered_ids)
+        ordered_snapshots.extend(
+            item for item in snapshots if item.question_id not in selected_id_set
+        )
+        snapshots = ordered_snapshots
     return Assignment(
         assignment_id=_uuid(row.id),
         project_id=_uuid(row.project_id),
@@ -610,13 +624,31 @@ class QuestionService(ServiceBase):
                 raise BackendServiceError(make_error(ErrorCode.CONFLICT, "当前作业状态不能确认。", {"state": row.status}))
             existing = session.execute(select(AssignmentSnapshot).where(AssignmentSnapshot.assignment_id == row.id).order_by(AssignmentSnapshot.created_at)).scalars().all()
             if not existing:
-                question_stmt = select(QuestionRow).where(QuestionRow.project_id == row.project_id, QuestionRow.deleted_at.is_(None))
                 selected_ids = json_loads(row.selected_question_ids_json, [])
+                question_stmt = select(QuestionRow).where(
+                    QuestionRow.project_id == row.project_id,
+                    QuestionRow.deleted_at.is_(None),
+                )
                 if selected_ids:
-                    question_stmt = question_stmt.where(QuestionRow.id.in_(selected_ids))
-                question_rows = session.execute(question_stmt.order_by(QuestionRow.display_no, QuestionRow.created_at)).scalars().all()
-                if selected_ids and len(question_rows) != len(set(selected_ids)):
-                    raise validation("作业包含不存在或已删除的题目。", {"requested": len(set(selected_ids)), "found": len(question_rows)})
+                    if len(selected_ids) != len(set(selected_ids)):
+                        raise validation("作业不能重复选择同一道题目。")
+                    selected_rows = session.execute(
+                        question_stmt.where(QuestionRow.id.in_(selected_ids))
+                    ).scalars().all()
+                    rows_by_id = {question.id: question for question in selected_rows}
+                    if len(rows_by_id) != len(set(selected_ids)):
+                        raise validation(
+                            "作业包含不存在或已删除的题目。",
+                            {"requested": len(set(selected_ids)), "found": len(rows_by_id)},
+                        )
+                    # The assignment stores an explicit selection order. Do not
+                    # replace it with database/display ordering when freezing the
+                    # immutable snapshots.
+                    question_rows = [rows_by_id[question_id] for question_id in selected_ids]
+                else:
+                    question_rows = session.execute(
+                        question_stmt.order_by(QuestionRow.display_no, QuestionRow.created_at)
+                    ).scalars().all()
                 if not question_rows:
                     raise validation("作业至少需要一道有效题目。")
                 assignment_context = context_from_json(row.context_json)

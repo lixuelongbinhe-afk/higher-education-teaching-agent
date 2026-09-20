@@ -10,23 +10,38 @@ from uuid import UUID
 from shared.enums import ApiAvailability, ErrorCode, TaskKind
 from shared.events import EventBus
 from shared.events.base import API_STATUS_CHANGED, ApiStatusChangedPayload
-from shared.models import ApiStatus, ChatMessage, LlmTaskRequest, ModelConfig, TaskHandle, TestConnectionRequest
+from shared.models import AiModeInfo, ApiStatus, LlmTaskRequest, ModelConfig, TaskHandle, TestConnectionRequest
 from pydantic import BaseModel, ValidationError
 
 from backend.errors import BackendServiceError, make_error
-from backend.llm.client import LLMClientError, OpenAICompatibleClient, extract_content, validate_model_config
-from backend.llm.redaction import redact_messages
+from backend.llm.client import LLMClientError, OpenAICompatibleClient, extract_content
+from backend.llm.skills import (
+    BuiltinSkillRegistry,
+    BuiltinSkillRegistryError,
+    SkillPromptComposer,
+)
 
 logger = logging.getLogger("higher_education_teaching_agent.llm")
 
 
 class LLMService:
-    def __init__(self, config_store, task_service, bus: EventBus, *, client: OpenAICompatibleClient | None = None, read_only: bool = False) -> None:
+    def __init__(
+        self,
+        config_store,
+        task_service,
+        bus: EventBus,
+        *,
+        client: OpenAICompatibleClient | None = None,
+        skill_registry: BuiltinSkillRegistry | None = None,
+        read_only: bool = False,
+    ) -> None:
         self._config_store = config_store
         self._tasks = task_service
         self._bus = bus
         self.read_only = read_only
         self.client = client or OpenAICompatibleClient()
+        self._skill_registry = skill_registry or BuiltinSkillRegistry()
+        self._prompt_composer = SkillPromptComposer(self._skill_registry)
         self.config = config_store.load_model_config()
         self._status = self._status_for_config(self.config)
         self.last_results: dict[UUID, dict[str, Any]] = {}
@@ -56,6 +71,16 @@ class LLMService:
 
     def get_status(self) -> ApiStatus:
         return self._status.model_copy()
+
+    def list_modes(self) -> list[AiModeInfo]:
+        return [
+            AiModeInfo(
+                mode=skill.mode,
+                title=skill.title,
+                description=skill.description,
+            )
+            for skill in self._skill_registry.list_modes()
+        ]
 
     def save_config(self, config: ModelConfig) -> None:
         if not self.read_only:
@@ -108,8 +133,12 @@ class LLMService:
         holder: dict[str, UUID] = {}
 
         def runner(_cancel_event):
-            messages = [message.model_dump(mode="json") for message in request.messages]
             try:
+                messages = self._prompt_composer.compose(
+                    mode=request.mode,
+                    task_type=request.task_type,
+                    request_messages=request.messages,
+                )
                 response = self.client.chat(config, messages, model=request.model, response_format=request.response_format)
                 content = extract_content(response)
                 result: dict[str, Any] = {"task_type": request.task_type, "content": content, "schema_name": request.schema_name}
@@ -136,6 +165,18 @@ class LLMService:
                 return result_ref
             except LLMClientError as exc:
                 raise self._map_client_error(exc)
+            except BuiltinSkillRegistryError as exc:
+                raise BackendServiceError(
+                    make_error(
+                        ErrorCode.VALIDATION_ERROR,
+                        str(exc),
+                        {"mode": request.mode.value},
+                    )
+                ) from exc
+            except ValueError as exc:
+                raise BackendServiceError(
+                    make_error(ErrorCode.VALIDATION_ERROR, str(exc))
+                ) from exc
 
         handle = self._tasks.create(TaskKind.AI_GENERATION, f"AI 生成：{request.task_type}", context=request.context, plugin_id=None, request_count=1)
         holder["task_id"] = handle.task_id

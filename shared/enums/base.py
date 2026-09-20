@@ -101,6 +101,10 @@ class AiStyle(StrEnum):
     DIVERGENT = "divergent"
 
 
+class AiMode(StrEnum):
+    GENERAL = "general"
+
+
 class AiProvider(StrEnum):
     DEEPSEEK = "deepseek"
     OPENAI_COMPATIBLE = "openai_compatible"

@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from shared.enums import (
+    AiMode,
     ApiAvailability,
     AssignmentStatus,
     PluginState,
@@ -30,6 +31,7 @@ from shared.events.base import (
     TASK_UPDATED,
 )
 from shared.models import (
+    AiModeInfo,
     ApiStatus,
     Assignment,
     ClassInfo,
@@ -480,6 +482,15 @@ class StubLLMService:
 
     def get_status(self) -> ApiStatus:
         return self._status.model_copy()
+
+    def list_modes(self) -> list[AiModeInfo]:
+        return [
+            AiModeInfo(
+                mode=AiMode.GENERAL,
+                title="通用模式",
+                description="使用默认内置 AI 行为",
+            )
+        ]
 
     def save_config(self, config: ModelConfig) -> None:
         self.config = config
