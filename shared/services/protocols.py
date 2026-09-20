@@ -10,6 +10,7 @@ from typing import Protocol
 from uuid import UUID
 
 from shared.models import (
+    AiModeInfo,
     ApiStatus,
     Assignment,
     ConfirmScoresRequest,
@@ -89,6 +90,7 @@ class AnalyticsService(Protocol):
 
 class LLMService(Protocol):
     def get_status(self) -> ApiStatus: ...
+    def list_modes(self) -> list[AiModeInfo]: ...
     def test_connection(self, request: TestConnectionRequest) -> TaskHandle: ...
     def generate(self, request: LlmTaskRequest) -> TaskHandle: ...
 

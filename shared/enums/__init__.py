@@ -1,5 +1,6 @@
 from shared.enums.base import (
     ERROR_RETRYABLE,
+    AiMode,
     AiProvider,
     AiStyle,
     ApiAvailability,
@@ -19,6 +20,7 @@ from shared.enums.base import (
 
 __all__ = [
     "ERROR_RETRYABLE",
+    "AiMode",
     "AiProvider",
     "AiStyle",
     "ApiAvailability",

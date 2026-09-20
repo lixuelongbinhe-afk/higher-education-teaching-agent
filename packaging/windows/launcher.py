@@ -19,6 +19,7 @@ def _has_required_resources(root: Path) -> bool:
     return (
         (root / "backend" / "db" / "migrations" / "env.py").is_file()
         and (root / "backend" / "db" / "migrations" / "versions").is_dir()
+        and (root / "backend" / "llm" / "builtin_skills" / "general" / "SKILL.md").is_file()
         and (root / "templates" / "word").is_dir()
     )
 

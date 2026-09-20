@@ -22,6 +22,7 @@ def _add_tree(source: Path, destination: str, result: list[tuple[str, str]]) -> 
 datas: list[tuple[str, str]] = []
 _add_tree(ROOT / "frontend" / "resources", "frontend/resources", datas)
 _add_tree(ROOT / "backend" / "db" / "migrations", "resources/backend/db/migrations", datas)
+_add_tree(ROOT / "backend" / "llm" / "builtin_skills", "resources/backend/llm/builtin_skills", datas)
 _add_tree(ROOT / "templates" / "word", "resources/templates/word", datas)
 
 # C extensions are optional release material. The application does not install

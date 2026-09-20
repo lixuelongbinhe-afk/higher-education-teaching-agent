@@ -85,6 +85,15 @@ def test_host_service_permission_is_enforced(services):
     assert caught.value.error.code is ErrorCode.PLUGIN_PERMISSION_DENIED
 
 
+def test_plugin_llm_proxy_can_list_modes_but_not_read_registry(services):
+    registry = HostServiceRegistry(services, {"llm.generate"})
+
+    assert [mode.mode.value for mode in registry.llm.list_modes()] == ["general"]
+    with pytest.raises(BackendServiceError) as caught:
+        _ = registry.llm._skill_registry
+    assert caught.value.error.code is ErrorCode.PLUGIN_PERMISSION_DENIED
+
+
 def test_host_read_permission_cannot_reach_mutating_methods(services):
     registry = HostServiceRegistry(services, {"content.read", "grading.write", "llm.generate"})
     assert registry.content.list_content(ContentQuery()).total == 0

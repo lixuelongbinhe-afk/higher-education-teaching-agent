@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from shared.enums import AiProvider, AiStyle, ApiAvailability
+from shared.enums import AiMode, AiProvider, AiStyle, ApiAvailability
 from shared.models.common import ContextSnapshot, SharedModel
 
 
@@ -44,10 +44,18 @@ class ChatMessage(SharedModel):
     content: str
 
 
+class AiModeInfo(SharedModel):
+    mode: AiMode
+    title: str
+    description: str
+    builtin: bool = True
+
+
 class LlmTaskRequest(SharedModel):
     task_type: str
     provider: AiProvider = AiProvider.DEEPSEEK
     model: str = "deepseek-chat"
+    mode: AiMode = AiMode.GENERAL
     style: AiStyle = AiStyle.BALANCED
     messages: list[ChatMessage] = Field(default_factory=list)
     response_format: str | None = "json"

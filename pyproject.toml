@@ -33,6 +33,9 @@ teaching-agent = "frontend.app:main"
 [tool.setuptools.packages.find]
 include = ["backend*", "frontend*", "shared*"]
 
+[tool.setuptools.package-data]
+"backend.llm.builtin_skills" = ["README.md", "*/SKILL.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"

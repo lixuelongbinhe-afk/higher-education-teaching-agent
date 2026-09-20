@@ -24,6 +24,17 @@ def test_windows_launcher_runs_empty_database_migration_check():
     _load_launcher().check_resources()
 
 
+def test_windows_package_includes_builtin_skill_resources():
+    root = Path(__file__).parents[2]
+    spec_text = (root / "packaging" / "windows" / "teaching_agent.spec").read_text(
+        encoding="utf-8"
+    )
+
+    assert (root / "backend" / "llm" / "builtin_skills" / "general" / "SKILL.md").is_file()
+    assert 'ROOT / "backend" / "llm" / "builtin_skills"' in spec_text
+    assert '"resources/backend/llm/builtin_skills"' in spec_text
+
+
 def test_windows_build_python_probe_is_safe_for_powershell_5():
     build_script = (
         Path(__file__).parents[2] / "packaging" / "windows" / "build.ps1"

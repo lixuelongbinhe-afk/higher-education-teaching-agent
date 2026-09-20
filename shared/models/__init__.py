@@ -1,4 +1,5 @@
 from shared.models.ai import (
+    AiModeInfo,
     ApiStatus,
     ChatMessage,
     LlmTaskRequest,

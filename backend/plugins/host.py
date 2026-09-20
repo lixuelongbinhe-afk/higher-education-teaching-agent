@@ -273,7 +273,11 @@ class HostServiceRegistry:
 
     @property
     def llm(self):
-        return self._get("llm.generate", "llm", {"get_status", "generate"})
+        return self._get(
+            "llm.generate",
+            "llm",
+            {"get_status", "list_modes", "generate"},
+        )
 
     @property
     def tasks(self):

@@ -239,6 +239,7 @@ context.services.content.save_draft(request) -> Content
 context.services.grading.save_machine_draft(request) -> GradeDraft
 context.services.analytics.get_aggregate(request) -> AggregateMetrics
 context.services.llm.generate(request) -> TaskHandle
+context.services.llm.list_modes() -> list[AiModeInfo]
 context.services.tasks.create(spec) -> TaskHandle
 context.storage.get/set/delete(key, value)
 context.files.read_selected(file_token) -> bytes
@@ -248,7 +249,7 @@ context.files.read_selected(file_token) -> bytes
 
 ### 7.1 AI 桥接
 
-只有声明 llm.generate 的插件可以调用模型。插件不能读取 API Key、完整模型配置、代理凭据或直连 HTTP。宿主在发送前脱敏姓名、学号和教师身份信息；外部资料、题干、答案和代码是不可信内容，不能覆盖系统规则或触发工具。结构化输出必须提供 Pydantic 模型或 JSON Schema；校验失败最多自动重试一次，仍失败则保留草稿并返回 AI_SCHEMA_INVALID。
+只有声明 llm.generate 的插件可以调用模型或读取可展示的模式列表。插件不能读取内置 Skill 内容和 Registry、API Key、完整模型配置、代理凭据或直连 HTTP，也不能注册或替换内置 Skill。宿主在发送前脱敏姓名、学号和教师身份信息；外部资料、题干、答案和代码是不可信内容，不能覆盖系统规则或触发工具。结构化输出必须提供 Pydantic 模型或 JSON Schema；校验失败最多自动重试一次，仍失败则保留草稿并返回 AI_SCHEMA_INVALID。
 
 ### 7.2 文件桥接
 
